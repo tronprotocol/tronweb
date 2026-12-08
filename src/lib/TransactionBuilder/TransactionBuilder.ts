@@ -2528,7 +2528,10 @@ export class TransactionBuilder {
                         timestamp: transaction.raw_data.timestamp,
                     }
                 );
-                (tx as SignedTransaction<T>).signature = (transaction as SignedTransaction<T>).signature;
+                const { signature } = transaction as Partial<SignedTransaction<T>>;
+                if (signature !== undefined) {
+                    (tx as SignedTransaction<T>).signature = signature;
+                }
                 tx.visible = transaction.visible;
                 return tx as U;
             } catch (e) {
@@ -2571,7 +2574,9 @@ export class TransactionBuilder {
     async alterTransaction<T extends Transaction>(transaction: T, options: AlterTransactionOptions = {}) {
         transaction = cloneTransaction(transaction);
 
-        if (Reflect.has(transaction, 'signature')) throw new Error('You can not extend the expiration of a signed transaction.');
+        if ((transaction as Partial<SignedTransaction>).signature !== undefined) {
+            throw new Error('You can not extend the expiration of a signed transaction.');
+        }
 
         if (options.data) {
             if (options.dataFormat !== 'hex' && !/^0x/.test(options.data)) options.data = TronWeb.fromUtf8(options.data);
