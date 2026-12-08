@@ -796,7 +796,7 @@ export abstract class AbstractTrx<P extends boolean = false> {
         activeConnectCount: number;
         passiveConnectCount: number;
         totalFlow: number;
-        peerInfoList: {
+        peerList: {
             lastSyncBlock: string;
             remainNum: number;
             lastBlockUpdateTime: number;
@@ -815,16 +815,17 @@ export abstract class AbstractTrx<P extends boolean = false> {
             unFetchSynNum: number;
             blockInPorcSize: number;
             headBlockWeBothHave: string;
-            isActive: boolean;
+            active: boolean;
             score: number;
             nodeCount: number;
             inFlow: number;
             disconnectTimes: number;
             localDisconnectReason: string;
             remoteDisconnectReason: string;
-        };
+        }[];
         configNodeInfo: {
             codeVersion: string;
+            versionNum: string;
             p2pVersion: string;
             listenPort: number;
             discoverEnable: boolean;
@@ -846,6 +847,7 @@ export abstract class AbstractTrx<P extends boolean = false> {
         };
         machineInfo: {
             threadCount: number;
+            /** @deprecated java-tron v4.8.3 and later always report 0. */
             deadLockThreadCount: number;
             cpuCount: number;
             totalMemory: number;
@@ -862,7 +864,8 @@ export abstract class AbstractTrx<P extends boolean = false> {
                 useSize: number;
                 maxSize: number;
                 useRate: number;
-            };
+            }[];
+            /** @deprecated java-tron v4.8.3 and later always return an empty array. */
             deadLockThreadInfoList: {
                 name: string;
                 lockName: string;
@@ -871,9 +874,9 @@ export abstract class AbstractTrx<P extends boolean = false> {
                 blockTime: number;
                 waitTime: number;
                 stackTrace: string;
-            };
+            }[];
         };
-        cheatWitnessInfoMap: Map<string, string>;
+        cheatWitnessInfoMap: Record<string, string>;
     }> {
         return this.tronWeb.fullNode.request('wallet/getnodeinfo', {}, 'post');
     }

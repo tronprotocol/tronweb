@@ -2558,9 +2558,20 @@ describe('TronWeb.trx', function () {
     });
 
     describe.concurrent('#getNodeInfo', async function () {
-        it('should get node info', async function () {
-            const nodeInfo = await tronWeb.trx.getNodeInfo();
-            assert.isDefined(nodeInfo);
+        it('should return the node info HTTP response in both trx modes', async function () {
+            for (const trx of [tronWeb.trx, tronWeb.trx.raw]) {
+                const nodeInfo = await trx.getNodeInfo();
+                assert.isNumber(nodeInfo.beginSyncNum);
+                assert.isArray(nodeInfo.peerList);
+                for (const peer of nodeInfo.peerList) {
+                    assert.isBoolean(peer.active);
+                }
+                assert.isString(nodeInfo.configNodeInfo.versionNum);
+                assert.isArray(nodeInfo.machineInfo.memoryDescInfoList);
+                assert.isNumber(nodeInfo.machineInfo.deadLockThreadCount);
+                assert.isArray(nodeInfo.machineInfo.deadLockThreadInfoList);
+                assert.isObject(nodeInfo.cheatWitnessInfoMap);
+            }
         });
     });
 
