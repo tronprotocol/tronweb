@@ -425,18 +425,29 @@ export class Trx extends AbstractTrx<false> {
             throw new Error('Invalid transaction provided');
         }
 
-        if (!signedTransaction.signature || !utils.isArray(signedTransaction.signature)) {
+        const transaction = cloneTransaction(signedTransaction);
+        if (!Array.isArray(transaction.signature)) {
             throw new Error('Transaction is not signed');
+        }
+
+        const rawData: { contract?: unknown; auths?: unknown } | undefined = transaction.raw_data;
+        const contracts = rawData?.contract;
+        if (!Array.isArray(contracts) || contracts.length !== 1 || contracts[0] == null) {
+            throw new Error('Transaction must contain exactly one contract');
+        }
+        const auths = rawData?.auths;
+        if (auths != null && (!Array.isArray(auths) || auths.length !== 0)) {
+            throw new Error('Transaction auths are not supported.');
         }
 
         const result = await this.tronWeb.fullNode.request<Omit<BroadcastReturn<T>, 'transaction'>>(
             'wallet/broadcasttransaction',
-            signedTransaction,
+            transaction,
             'post'
         );
         return {
             ...result,
-            transaction: signedTransaction,
+            transaction,
         };
     }
 

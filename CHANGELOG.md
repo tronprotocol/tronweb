@@ -5,6 +5,8 @@ __6.5.3__
 
 ## Bug Fixes
 
+- `trx.sendRawTransaction` (`trx.broadcast`) validates JSON transactions before sending them to a node. Following java-tron v4.8.3, it requires exactly one contract and an empty or absent `raw_data.auths` field. Invalid transactions reject locally.
+
 - `trx.getNodeInfo` and `trx.raw.getNodeInfo` now use the HTTP response types. `peerList` is an array of peers with an `active` flag, `configNodeInfo.versionNum` is a string, and `cheatWitnessInfoMap` is a plain object. The memory and deadlock detail lists are arrays. java-tron v4.8.3 stopped collecting deadlock statistics and returns `0` and `[]` in the deprecated `deadLockThreadCount` and `deadLockThreadInfoList` fields.
 
 __6.5.2__
