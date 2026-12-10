@@ -1,5 +1,4 @@
 import {
-    keccak256,
     recoverAddress,
     defineProperties,
     getBigInt,
@@ -14,7 +13,7 @@ import {
     SigningKey,
 } from 'ethers';
 import type { BigNumberish, BytesLike, SignatureLike } from 'ethers';
-import { concat, getBytes, id } from './bytesUtils.js';
+import { concat, getBytes, id, keccak256 } from './bytesUtils.js';
 import { privateKeyToSigningHex } from './crypto.js';
 
 import { toHex } from './address.js';
