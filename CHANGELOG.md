@@ -9,6 +9,10 @@ __6.5.3__
 
 - `trx.getNodeInfo` and `trx.raw.getNodeInfo` now use the HTTP response types. `peerList` is an array of peers with an `active` flag, `configNodeInfo.versionNum` is a string, and `cheatWitnessInfoMap` is a plain object. The memory and deadlock detail lists are arrays. java-tron v4.8.3 stopped collecting deadlock statistics and returns `0` and `[]` in the deprecated `deadLockThreadCount` and `deadLockThreadInfoList` fields.
 
+## Dependencies and Environment
+
+- Raised the minimum supported Node.js versions to 22.24.0, 24.24.0, and 26.15.0 for their respective release lines following the December 9, 2026 security releases. [Node.js security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+
 __6.5.2__
 
 ## Improvements
