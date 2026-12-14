@@ -2,7 +2,7 @@ import utils from './utils/index.js';
 export { utils };
 export type { TypedDataPayload } from './utils/typedData.js';
 
-import { BigNumber } from 'bignumber.js';
+import BigNumber from 'bignumber.js';
 export { BigNumber };
 
 import { providers } from './lib/providers/index.js';
