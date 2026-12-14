@@ -7,8 +7,7 @@ const builder = tronWeb.transactionBuilder;
 const receiver = 'TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC';
 const local = { txLocal: true };
 
-function createTransfer() {
-    const timestamp = Date.now();
+function createTransfer(timestamp = Date.now()) {
     return builder.sendTrx(receiver, 10, undefined, {
         blockHeader: {
             ref_block_bytes: '0001',
@@ -41,6 +40,14 @@ describe('local transaction updates', () => {
 
         expect(Object.hasOwn(updated, 'signature')).toBe(false);
         expect(updated.raw_data.expiration).toBe(original.raw_data.expiration + 60_000);
+    });
+
+    it('extends expiration even when the updated expiration precedes the local clock', async () => {
+        const original = await createTransfer(Date.now() - 180_000);
+        const updated = await builder.extendExpiration(original, 60, local);
+
+        expect(updated.raw_data.expiration).toBe(original.raw_data.expiration + 60_000);
+        expect(utils.transaction.txCheck(updated)).toBe(true);
     });
 
     it('preserves signatures in newTxID and rejects updates to signed transactions', async () => {

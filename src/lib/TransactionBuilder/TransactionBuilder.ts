@@ -2589,8 +2589,7 @@ export class TransactionBuilder {
 
         if (options.extension) {
             options.extension = parseInt(options.extension * 1000);
-            if (isNaN(options.extension) || transaction.raw_data.expiration + options.extension <= Date.now() + 3000)
-                throw new Error('Invalid extension provided');
+            if (isNaN(options.extension)) throw new Error('Invalid extension provided');
             transaction.raw_data.expiration += options.extension;
         }
 
