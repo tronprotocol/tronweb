@@ -3,15 +3,26 @@ Change Log
 
 __6.5.3__
 
+## New Features
+
+- Added `trx.waitForTransactionReceipt` with configurable confirmation depth, polling, and timeout. It retries transient request errors and can throw on execution failure.
+- Typed-data hashing, signing, and verification accept a TIP-712 object with an explicit `primaryType` and optional `EIP712Domain` definition.
+
 ## Bug Fixes
 
-- `trx.sendRawTransaction` (`trx.broadcast`) validates JSON transactions before sending them to a node. Following java-tron v4.8.3, it requires exactly one contract and an empty or absent `raw_data.auths` field. Invalid transactions reject locally.
+- `contract.method().send()` and `contract.write` ignore simulation flags so the transaction is validated before signing.
+- `extendExpiration` and `addUpdateData` can be chained on unsigned transactions with `txLocal: true`.
+- `trx.sendRawTransaction` (`trx.broadcast`) validates JSON transactions locally. It requires exactly one contract and accepts `raw_data.auths` only when omitted, `null`, or an empty array.
+- `trx.getNodeInfo` and `trx.raw.getNodeInfo` types now match the HTTP response, including `peerList[].active`, a string `configNodeInfo.versionNum`, and a plain-object `cheatWitnessInfoMap`. The memory and deadlock detail fields are arrays, and the deadlock fields are deprecated as of java-tron v4.8.3.
 
-- `trx.getNodeInfo` and `trx.raw.getNodeInfo` now use the HTTP response types. `peerList` is an array of peers with an `active` flag, `configNodeInfo.versionNum` is a string, and `cheatWitnessInfoMap` is a plain object. The memory and deadlock detail lists are arrays. java-tron v4.8.3 stopped collecting deadlock statistics and returns `0` and `[]` in the deprecated `deadLockThreadCount` and `deadLockThreadInfoList` fields.
+## Changes
+
+- `utils.ethersUtils.keccak256` and `utils.ethersUtils.pbkdf2` now use `ethereum-cryptography` and have independent registration and locking hooks.
 
 ## Dependencies and Environment
 
-- Raised the minimum supported Node.js versions to 22.24.0, 24.24.0, and 26.15.0 for their respective release lines following the December 9, 2026 security releases. [Node.js security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+- Raised the Node.js requirement to `^22.24.0 || ^24.24.0 || >=26.15.0`. [Node.js security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+- Updated runtime dependencies, including axios 1.21.1 and `ethereum-cryptography` 3.2.0, along with build, lint, and test tooling. Pinned patched transitive dependencies.
 
 __6.5.2__
 
