@@ -12,6 +12,7 @@ __6.5.3__
 
 - `contract.method().send()` and `contract.write` ignore simulation flags so the transaction is validated before signing.
 - `extendExpiration` and `addUpdateData` can be chained on unsigned transactions with `txLocal: true`.
+- Removed the local clock check from `extendExpiration` and `alterTransaction` to prevent clock differences between the client and the chain from causing the SDK to reject expiration extensions.
 - `trx.sendRawTransaction` (`trx.broadcast`) validates JSON transactions locally. It requires exactly one contract and accepts `raw_data.auths` only when omitted, `null`, or an empty array.
 - `trx.getNodeInfo` and `trx.raw.getNodeInfo` types now match the HTTP response, including `peerList[].active`, a string `configNodeInfo.versionNum`, and a plain-object `cheatWitnessInfoMap`. The memory and deadlock detail fields are arrays, and the deadlock fields are deprecated as of java-tron v4.8.3.
 
