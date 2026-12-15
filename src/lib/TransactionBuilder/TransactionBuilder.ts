@@ -894,17 +894,15 @@ export class TransactionBuilder {
         } else if (funcABIV2) {
             parameter = encodeParamsV2ByABI(funcABIV2, parametersV2).replace(/^(0x)/, '');
         } else {
-            let constructorParams: any = entries.find((it: any) => {
-                return it.type === 'constructor';
-            });
+            const constructorEntry = entries.find((entry) => entry.type === 'constructor');
 
-            if (typeof constructorParams !== 'undefined' && constructorParams) {
+            if (constructorEntry) {
+                const constructorParams = constructorEntry.inputs ?? [];
                 const abiCoder = new AbiCoder();
                 const types = [];
                 const values = [];
-                constructorParams = constructorParams.inputs;
 
-                if (parameters.length != constructorParams.length)
+                if (parameters.length !== constructorParams.length)
                     throw new Error(`constructor needs ${constructorParams.length} but ${parameters.length} provided`);
 
                 for (let i = 0; i < parameters.length; i++) {
@@ -934,8 +932,6 @@ export class TransactionBuilder {
                 } catch (ex) {
                     throw new Error(ex as string);
                 }
-            } else {
-                parameter = '';
             }
         }
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TronWeb, utils } from '../setup/TronWeb.js';
 
 const privateKey = '01'.repeat(32);
@@ -7,16 +7,66 @@ const builder = tronWeb.transactionBuilder;
 const receiver = 'TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC';
 const local = { txLocal: true };
 
-function createTransfer(timestamp = Date.now()) {
-    return builder.sendTrx(receiver, 10, undefined, {
-        blockHeader: {
-            ref_block_bytes: '0001',
-            ref_block_hash: '0102030405060708',
-            expiration: timestamp + 60_000,
-            timestamp,
-        },
-    });
+function createBlockHeader(timestamp = Date.now()) {
+    return {
+        ref_block_bytes: '0001',
+        ref_block_hash: '0102030405060708',
+        expiration: timestamp + 60_000,
+        timestamp,
+    };
 }
+
+function createTransfer(timestamp?: number) {
+    return builder.sendTrx(receiver, 10, undefined, { blockHeader: createBlockHeader(timestamp) });
+}
+
+describe('local contract deployment', () => {
+    const constructorEntry = { type: 'constructor', stateMutability: 'nonpayable' };
+    const options = { abi: [constructorEntry], bytecode: '60006000f3', blockHeader: createBlockHeader() };
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    it('treats omitted constructor inputs like an explicit empty array', async () => {
+        const tx = await builder.createSmartContract(options);
+        const explicit = await builder.createSmartContract({ ...options, abi: [{ ...constructorEntry, inputs: [] }] });
+
+        expect(tx.raw_data.contract[0].parameter.value.new_contract.bytecode).toBe(options.bytecode);
+        expect(tx.raw_data_hex).toBe(explicit.raw_data_hex);
+        expect(tx.txID).toBe(explicit.txID);
+    });
+
+    it('rejects arguments when inputs is omitted', async () => {
+        await expect(builder.createSmartContract({ ...options, parameters: [1] })).rejects.toThrow(
+            'constructor needs 0 but 1 provided'
+        );
+    });
+
+    it('appends encoded arguments when the constructor declares inputs', async () => {
+        const tx = await builder.createSmartContract({
+            ...options,
+            abi: [{ ...constructorEntry, inputs: [{ name: 'value', type: 'uint256' }] }],
+            parameters: [42],
+        });
+
+        expect(tx.raw_data.contract[0].parameter.value.new_contract.bytecode).toBe(options.bytecode + '2a'.padStart(64, '0'));
+    });
+
+    it('allows Contract.new to sign and submit a deployment with omitted constructor inputs', async () => {
+        const request = vi.spyOn(tronWeb.fullNode, 'request').mockResolvedValue({ result: true });
+        vi.spyOn(utils, 'sleep').mockResolvedValue(undefined);
+
+        const contract = await tronWeb.contract().new(options);
+
+        expect(request).toHaveBeenCalledExactlyOnceWith(
+            'wallet/broadcasttransaction',
+            expect.objectContaining({ signature: [expect.any(String)] }),
+            'post'
+        );
+        expect(contract.abi).toEqual(options.abi);
+    });
+});
 
 describe('local transaction updates', () => {
     it('allows chaining memo and expiration updates on an unsigned transaction', async () => {

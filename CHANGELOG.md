@@ -10,6 +10,7 @@ __6.5.3__
 
 ## Bug Fixes
 
+- `transactionBuilder.createSmartContract` and `Contract.new` now treat an omitted `inputs` field on a constructor as an empty array.
 - `contract.method().send()` and `contract.write` ignore simulation flags so the transaction is validated before signing.
 - `extendExpiration` and `addUpdateData` can be chained on unsigned transactions with `txLocal: true`.
 - Removed the local clock check from `extendExpiration` and `alterTransaction` to prevent clock differences between the client and the chain from causing the SDK to reject expiration extensions.
