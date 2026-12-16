@@ -10,6 +10,7 @@ __6.5.3__
 
 ## Bug Fixes
 
+- `transactionBuilder.alterTransaction` now leaves the caller's options unchanged, so reusing them applies the same expiration extension and encodes the memo only once.
 - `utils.deserializeTx.deserializeTransaction` now preserves `public_free_asset_net_usage` and `public_latest_free_net_time` in TRC10 asset issuance transactions so reserialization retains the original bytes and txID.
 - Reloading the output of `utils.ethersUtils.Interface.format()` or `format(true)` now preserves nonpayable constructor arguments so `encodeDeploy` can encode them.
 - `utils.ethersUtils.Interface.format()` and `format(true)` now write tuple components only once, so functions and events survive reloading a human-readable ABI.

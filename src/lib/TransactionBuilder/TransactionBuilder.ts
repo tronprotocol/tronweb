@@ -2574,6 +2574,7 @@ export class TransactionBuilder {
             throw new Error('You can not extend the expiration of a signed transaction.');
         }
 
+        options = { ...options };
         if (options.data) {
             if (options.dataFormat !== 'hex' && !/^0x/.test(options.data)) options.data = TronWeb.fromUtf8(options.data);
             if (!isHex(options.data)) throw new Error('Invalid data provided');

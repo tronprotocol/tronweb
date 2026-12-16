@@ -69,6 +69,39 @@ describe('local contract deployment', () => {
 });
 
 describe('local transaction updates', () => {
+    it('applies the same extension and UTF-8 memo when reusing alterTransaction options', async () => {
+        const options = { extension: 60, data: 'memo', txLocal: true };
+        const now = Date.now();
+        for (const timestamp of [now, now + 1_000]) {
+            const original = await createTransfer(timestamp);
+            const updated = await builder.alterTransaction(original, options);
+
+            expect(updated.raw_data.expiration).toBe(original.raw_data.expiration + 60_000);
+            expect(TronWeb.toUtf8(updated.raw_data.data!)).toBe('memo');
+            expect(utils.transaction.txCheck(updated)).toBe(true);
+        }
+        expect(options).toEqual({ extension: 60, data: 'memo', txLocal: true });
+    });
+
+    it.each([{ data: '0xabc' }, { data: 'abc', dataFormat: 'hex' }])(
+        'normalizes hex memo $data with frozen options',
+        async (memo) => {
+            const options = Object.freeze({ ...memo, txLocal: true });
+            const updated = await builder.alterTransaction(await createTransfer(), options);
+
+            expect(updated.raw_data.data).toBe('0abc');
+            expect(utils.transaction.txCheck(updated)).toBe(true);
+        }
+    );
+
+    it('leaves the memo and extension unchanged when validation fails', async () => {
+        const options = { data: 'memo', extension: Infinity, txLocal: true };
+        const original = await createTransfer();
+
+        await expect(builder.alterTransaction(original, options)).rejects.toThrow('Invalid extension provided');
+        expect(options).toEqual({ data: 'memo', extension: Infinity, txLocal: true });
+    });
+
     it('allows chaining memo and expiration updates on an unsigned transaction', async () => {
         const original = await createTransfer();
         const withMemo = await builder.addUpdateData(original, 'memo', 'utf8', local);
