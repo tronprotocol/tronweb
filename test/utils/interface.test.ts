@@ -32,4 +32,27 @@ describe('TronWeb.utils.ethersUtils.Interface.format', () => {
         expect(iface.format()).toEqual(['function batch(tuple(tuple(uint256 value, bool ok)[] items)[2] groups)']);
         expect(iface.format(true)).toEqual(['function batch(tuple(tuple(uint256,bool)[])[2])']);
     });
+
+    it.each([false, true])('preserves nonpayable constructor arguments after reloading (minimal=%s)', (minimal) => {
+        const contract = new Interface(['constructor(uint256 supply, string name)']);
+        const reloaded = new Interface(contract.format(minimal));
+
+        expect(reloaded.encodeDeploy([42, 'Token'])).toBe(contract.encodeDeploy([42, 'Token']));
+        expect(reloaded.deploy.payable).toBe(false);
+        expect(reloaded.format()).toEqual([
+            minimal ? 'constructor(uint256, string) nonpayable' : 'constructor(uint256 supply, string name) nonpayable',
+        ]);
+    });
+
+    it.each(['nonpayable', 'payable'])('parses an explicit %s constructor with a gas limit', (mutability) => {
+        const iface = new Interface([`constructor() ${mutability} @500000`]);
+
+        expect(iface.deploy.payable).toBe(mutability === 'payable');
+        expect(iface.deploy.gas).toBe(500000n);
+    });
+
+    it('still accepts nonpayable as a parameter name', () => {
+        const iface = new Interface(['constructor(uint256 nonpayable) nonpayable']);
+        expect(iface.deploy.inputs[0].name).toBe('nonpayable');
+    });
 });

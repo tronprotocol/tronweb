@@ -1368,11 +1368,15 @@ export class ConstructorFragment extends Fragment {
         } else if (obj instanceof TokenString) {
             consumeKeywords(obj, setify(['constructor']));
             const inputs = consumeParams(obj);
-            const payable = !!consumeKeywords(obj, setify(['payable'])).has('payable');
+            // "nonpayable" can also be a parameter name, so recognize it only after the input list.
+            const modifier = obj.length ? obj.peek().text : null;
+            if (modifier === 'payable' || modifier === 'nonpayable') {
+                obj.pop();
+            }
             const gas = consumeGas(obj);
             consumeEoi(obj);
 
-            return new ConstructorFragment(_guard, 'constructor', inputs, payable, gas);
+            return new ConstructorFragment(_guard, 'constructor', inputs, modifier === 'payable', gas);
         }
 
         return new ConstructorFragment(
