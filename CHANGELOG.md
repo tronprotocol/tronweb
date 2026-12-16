@@ -10,6 +10,7 @@ __6.5.3__
 
 ## Bug Fixes
 
+- `utils.deserializeTx.deserializeTransaction` now preserves `public_free_asset_net_usage` and `public_latest_free_net_time` in TRC10 asset issuance transactions so reserialization retains the original bytes and txID.
 - Reloading the output of `utils.ethersUtils.Interface.format()` or `format(true)` now preserves nonpayable constructor arguments so `encodeDeploy` can encode them.
 - `utils.ethersUtils.Interface.format()` and `format(true)` now write tuple components only once, so functions and events survive reloading a human-readable ABI.
 - `transactionBuilder.createSmartContract` and `Contract.new` now treat an omitted `inputs` field on a constructor as an empty array.
