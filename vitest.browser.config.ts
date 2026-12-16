@@ -29,7 +29,13 @@ export default defineConfig({
     // Pre-bundle google-protobuf for the browser; the cjs-protocol plugin
     // below converts the LOCAL `.cjs` files to ESM.
     optimizeDeps: {
-        include: ['google-protobuf', 'google-protobuf/google/protobuf/any_pb.js'],
+        include: [
+            'google-protobuf',
+            'google-protobuf/google/protobuf/any_pb.js',
+            // Avoid a Vite reload when parallel test imports first load these subpaths.
+            'ethereum-cryptography/keccak',
+            'ethereum-cryptography/pbkdf2',
+        ],
     },
     plugins: [
         {
