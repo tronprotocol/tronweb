@@ -10,6 +10,7 @@ __6.5.3__
 
 ## Bug Fixes
 
+- `utils.ethersUtils.Interface.format()` and `format(true)` now write tuple components only once, so functions and events survive reloading a human-readable ABI.
 - `transactionBuilder.createSmartContract` and `Contract.new` now treat an omitted `inputs` field on a constructor as an empty array.
 - `contract.method().send()` and `contract.write` ignore simulation flags so the transaction is validated before signing.
 - `extendExpiration` and `addUpdateData` can be chained on unsigned transactions with `txLocal: true`.

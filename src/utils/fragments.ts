@@ -702,9 +702,9 @@ export class ParamType {
         } else {
             if (this.isTuple()) {
                 if (format !== 'sighash') {
-                    result += this.type;
+                    result += this.baseType;
                 }
-                result += '(' + this.components.map((comp) => comp.format(format)).join(format === 'full' ? ', ' : ',') + ')';
+                result += joinParams(format, this.components);
             } else {
                 result += this.type;
             }
