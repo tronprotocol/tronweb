@@ -2528,6 +2528,9 @@ export class TransactionBuilder {
                 if (signature !== undefined) {
                     (tx as SignedTransaction<T>).signature = signature;
                 }
+                if (contract.type === ContractType.CreateSmartContract) {
+                    Object.assign(tx, { contract_address: genContractAddress(contract.parameter.value.owner_address, tx.txID) });
+                }
                 tx.visible = transaction.visible;
                 return tx as U;
             } catch (e) {
