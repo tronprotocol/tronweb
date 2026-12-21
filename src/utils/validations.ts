@@ -51,8 +51,12 @@ export function isHex(string: string): string is string {
 }
 
 export function isInteger(number: unknown): number is number {
-    if (number === null) return false;
-    return Number.isInteger(Number(number));
+    if (typeof number === 'number') return Number.isInteger(number);
+    if (typeof number === 'string') {
+        if (number.trim() === '') return false;
+        return Number.isInteger(Number(number));
+    }
+    return false;
 }
 
 export function hasProperty(obj: object, property: string | number | symbol) {
