@@ -122,6 +122,6 @@
     "license": "MIT",
     "repository": "https://github.com/tronprotocol/tronweb.git",
     "engines": {
-        "node": "^22.24.0 || ^24.24.0 || >=26.15.0"
+        "node": "^22.24.0 || ^24.24.0 || >=26.15.1"
     }
 }

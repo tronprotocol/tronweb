@@ -41,7 +41,7 @@ Any new TRON feature will be incorporated into TronWeb. Changes to the API to im
 __[tronweb.network](https://tronweb.network)__
 
 ## Compatibility
-- The Node.js build supports `^22.24.0 || ^24.24.0 || >=26.15.0`. Node.js 24.24.0 or later in the 24.x LTS line is recommended.
+- The Node.js build supports `^22.24.0 || ^24.24.0 || >=26.15.1`. Node.js 24.24.0 or later in the 24.x LTS line is recommended.
 - Version built for browsers with more than 0.25% market share
 
 You can access either version specifically from the dist folder.
