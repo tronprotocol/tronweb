@@ -221,6 +221,39 @@ describe('utils.transaction', function () {
         }
     });
 
+    describe('AssetIssueContract deserialization', function () {
+        it.each([
+            [0, 0],
+            [123, 0],
+            [0, 1_700_000_000_000],
+            [123, 1_700_000_000_000],
+        ])('preserves public bandwidth usage %i and last usage time %i', (usage, lastTime) => {
+            const tx = selfConsistent('AssetIssueContract', {
+                owner_address: OWNER,
+                name: TronWeb.fromUtf8('TestToken'),
+                total_supply: 1_000_000,
+                trx_num: 1,
+                num: 10,
+                start_time: HEADER.expiration,
+                end_time: HEADER.expiration + 86_400_000,
+                free_asset_net_limit: 100,
+                public_free_asset_net_limit: 1_000,
+                public_free_asset_net_usage: usage,
+                public_latest_free_net_time: lastTime,
+            });
+            const rawData = utils.deserializeTx.deserializeTransaction('AssetIssueContract', tx.raw_data_hex);
+            const value = rawData.contract[0].parameter.value;
+            assert.strictEqual(value.public_free_asset_net_usage, usage);
+            assert.strictEqual(value.public_latest_free_net_time, lastTime);
+
+            const rebuilt = { ...tx, raw_data: rawData };
+            const pb = txJsonToPb(rebuilt);
+            assert.strictEqual(txPbToRawDataHex(pb).toLowerCase(), tx.raw_data_hex);
+            assert.strictEqual(txPbToTxID(pb).replace(/^0x/, ''), tx.txID);
+            assert.isTrue(txCheck(rebuilt));
+        });
+    });
+
     describe('TriggerSmartContract data / function_selector / parameter', function () {
         const SELECTOR = 'transfer(address,uint256)';
         const PARAMETER = '0'.repeat(63) + '5';

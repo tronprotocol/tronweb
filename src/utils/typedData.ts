@@ -1,5 +1,4 @@
 import {
-    keccak256,
     recoverAddress,
     defineProperties,
     getBigInt,
@@ -14,7 +13,7 @@ import {
     SigningKey,
 } from 'ethers';
 import type { BigNumberish, BytesLike, SignatureLike } from 'ethers';
-import { concat, getBytes, id } from './bytesUtils.js';
+import { concat, getBytes, id, keccak256 } from './bytesUtils.js';
 import { privateKeyToSigningHex } from './crypto.js';
 
 import { toHex } from './address.js';
@@ -81,6 +80,14 @@ export interface TypedDataField {
      *  The type of the field.
      */
     type: string;
+}
+
+/** TIP-712 typed data with an explicit root message type. */
+export interface TypedDataPayload {
+    domain?: TypedDataDomain | (TypedDataDomain & Record<string, unknown>);
+    types: Record<string, readonly TypedDataField[]>;
+    primaryType: string;
+    message?: Record<string, unknown>;
 }
 
 function hexPadRight(value: BytesLike): string {
@@ -490,10 +497,13 @@ export class TypedDataEncoder {
         if (fields) {
             // Null prototype: a field named `__proto__` must land as an own property
             // instead of hitting the `Object.prototype` setter and being dropped.
-            return fields.reduce((accum, { name, type }) => {
-                accum[name] = this._visit(type, value[name], callback);
-                return accum;
-            }, <Record<string, any>>Object.create(null));
+            return fields.reduce(
+                (accum, { name, type }) => {
+                    accum[name] = this._visit(type, value[name], callback);
+                    return accum;
+                },
+                <Record<string, any>>Object.create(null)
+            );
         }
 
         assertArgument(false, `unknown type: ${type}`, 'type', type);
@@ -716,6 +726,71 @@ function copyLeaf(_type: string, leaf: unknown): unknown {
     return leaf;
 }
 
+function selectTypes(types: TypedDataPayload['types'], primaryType: string): Record<string, TypedDataField[]> {
+    assertArgument(
+        typeof primaryType === 'string' && Object.prototype.hasOwnProperty.call(types, primaryType),
+        'primary type must be a declared struct',
+        'primaryType',
+        primaryType
+    );
+    const selected: Record<string, TypedDataField[]> = Object.create(null);
+    const pending = [primaryType];
+    while (pending.length) {
+        const type = pending.pop()!;
+        if (selected[type]) continue;
+
+        const fields = types[type];
+        assertArgument(Array.isArray(fields), 'expected an array of fields', `types.${type}`, fields);
+        selected[type] = fields.slice();
+        for (const field of fields) {
+            assertArgument(
+                field && typeof field.name === 'string' && typeof field.type === 'string',
+                'expected a field name and type',
+                `types.${type}`,
+                field
+            );
+            const dependency = field.type.split('[', 1)[0];
+            if (Object.prototype.hasOwnProperty.call(types, dependency)) pending.push(dependency);
+        }
+    }
+    return selected;
+}
+
+function hashPayload({ domain = {}, types, primaryType, message = {} }: TypedDataPayload): string {
+    domain = cloneInput(domain, 'domain');
+    types = cloneInput(types, 'types');
+    assertArgument(domain && typeof domain === 'object' && !Array.isArray(domain), 'expected an object', 'domain', domain);
+    assertArgument(types && typeof types === 'object' && !Array.isArray(types), 'expected an object', 'types', types);
+    assertArgument(message && typeof message === 'object' && !Array.isArray(message), 'expected an object', 'message', message);
+
+    const messageTypes = { ...types };
+    delete messageTypes.EIP712Domain;
+    const encoder = TypedDataEncoder.from(selectTypes(messageTypes, primaryType));
+    const value = encoder.visit(message, copyLeaf);
+
+    let domainHash: string;
+    if (Object.prototype.hasOwnProperty.call(types, 'EIP712Domain')) {
+        const domainTypes = selectTypes(types, 'EIP712Domain');
+        const fieldNames = new Set(domainTypes.EIP712Domain.map(({ name }) => name));
+        for (const name of Object.keys(domain)) {
+            assertArgument(fieldNames.has(name), 'undeclared domain field', `domain.${name}`, domain);
+        }
+        for (const name of fieldNames) {
+            assertArgument(
+                Object.prototype.hasOwnProperty.call(domain, name) && (domain as Record<string, unknown>)[name] != null,
+                'missing domain field',
+                `domain.${name}`,
+                domain
+            );
+        }
+        domainHash = TypedDataEncoder.hashStruct('EIP712Domain', domainTypes, domain);
+    } else {
+        domainHash = TypedDataEncoder.hashDomain(domain);
+    }
+
+    return keccak256(concat(['0x1901', domainHash, encoder.hash(value)]));
+}
+
 /**
  *  Hash the typed data from a snapshot of its inputs.
  *
@@ -732,27 +807,49 @@ function copyLeaf(_type: string, leaf: unknown): unknown {
  *  The digest is computed from these copies, so signing and verifying read their
  *  inputs the same way.
  */
+export function hashTypedData(payload: TypedDataPayload): string;
 export function hashTypedData(
     domain: TypedDataDomain,
     types: Record<string, Array<TypedDataField>>,
     value: Record<string, any>
+): string;
+export function hashTypedData(
+    domain: TypedDataDomain | TypedDataPayload,
+    types?: Record<string, Array<TypedDataField>>,
+    value?: Record<string, any>
 ): string {
-    domain = cloneInput(domain, 'domain');
-    types = cloneInput(types, 'types');
-    value = TypedDataEncoder.from(types).visit(value, copyLeaf);
+    if (arguments.length === 1) return hashPayload(domain as TypedDataPayload);
 
-    return TypedDataEncoder.hash(domain, types, value);
+    const domainSnapshot = cloneInput(domain as TypedDataDomain, 'domain');
+    const typeSnapshot = cloneInput(types!, 'types');
+    const valueSnapshot = TypedDataEncoder.from(typeSnapshot).visit(value!, copyLeaf);
+
+    return TypedDataEncoder.hash(domainSnapshot, typeSnapshot, valueSnapshot);
 }
 
+export function signTypedData(parameters: TypedDataPayload & { privateKey: string }): string;
 export function signTypedData(
     domain: TypedDataDomain,
     types: Record<string, Array<TypedDataField>>,
     value: Record<string, any>,
     privateKey: string
-) {
-    const messageDigest = hashTypedData(domain, types, value);
+): string;
+export function signTypedData(
+    domain: TypedDataDomain | (TypedDataPayload & { privateKey: string }),
+    types?: Record<string, Array<TypedDataField>>,
+    value?: Record<string, any>,
+    privateKey?: string
+): string {
+    let messageDigest: string;
+    if (arguments.length === 1) {
+        const parameters = domain as TypedDataPayload & { privateKey: string };
+        messageDigest = hashTypedData(parameters);
+        privateKey = parameters.privateKey;
+    } else {
+        messageDigest = hashTypedData(domain as TypedDataDomain, types!, value!);
+    }
 
-    const signingKey = new SigningKey(privateKeyToSigningHex(privateKey));
+    const signingKey = new SigningKey(privateKeyToSigningHex(privateKey!));
 
     const signature = signingKey.sign(messageDigest);
     const signatureHex = ['0x', signature.r.substring(2), signature.s.substring(2), Number(signature.v).toString(16)].join('');
@@ -762,11 +859,22 @@ export function signTypedData(
 /**
  *  Compute the address used to sign the typed data for the %%signature%%.
  */
+export function verifyTypedData(parameters: TypedDataPayload & { signature: SignatureLike }): string;
 export function verifyTypedData(
     domain: TypedDataDomain,
     types: Record<string, Array<TypedDataField>>,
     value: Record<string, any>,
     signature: SignatureLike
+): string;
+export function verifyTypedData(
+    domain: TypedDataDomain | (TypedDataPayload & { signature: SignatureLike }),
+    types?: Record<string, Array<TypedDataField>>,
+    value?: Record<string, any>,
+    signature?: SignatureLike
 ): string {
-    return recoverAddress(hashTypedData(domain, types, value), signature);
+    if (arguments.length === 1) {
+        const parameters = domain as TypedDataPayload & { signature: SignatureLike };
+        return recoverAddress(hashTypedData(parameters), parameters.signature);
+    }
+    return recoverAddress(hashTypedData(domain as TypedDataDomain, types!, value!), signature!);
 }

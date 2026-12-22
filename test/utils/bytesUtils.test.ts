@@ -160,4 +160,22 @@ describe('TronWeb.utils.ethersUtils byte helpers (ethers parity)', function () {
             );
         });
     });
+
+    describe('#keccak256()', function () {
+        it('matches ethers for byte arrays and hex input', function () {
+            const bytes = new Uint8Array([0, 0xab, 0xcd, 0]);
+            for (const input of ['0x', '0xABCD', bytes.subarray(1, 3), new Uint8Array(137)]) {
+                assert.equal(ethersUtils.keccak256(input), ethers.keccak256(input));
+            }
+        });
+
+        it('matches ethers for invalid BytesLike input', function () {
+            for (const input of ['0x1', '0xzz', 'hello']) {
+                sameOutcome(
+                    () => ethersUtils.keccak256(input),
+                    () => ethers.keccak256(input)
+                );
+            }
+        });
+    });
 });

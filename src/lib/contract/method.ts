@@ -49,6 +49,7 @@ import type {
     AbiParamsCommon,
 } from '../../types/ABI.js';
 import { TransactionInfo } from '../../types/Trx.js';
+import type { TriggerConstantContractOptions } from '../../types/TransactionBuilder.js';
 
 export type AbiFragmentNoErrConstructor = FunctionFragment | EventFragment | FallbackFragment | ReceiveFragment;
 
@@ -277,14 +278,14 @@ export class Method<AbiFrag extends Readonly<AbiFragmentNoErrConstructor>> {
             options.callValue = 0;
         }
 
-        options = {
+        const sendOptions: _SendOptions & Pick<TriggerConstantContractOptions, '_isConstant' | 'estimateEnergy'> = {
             ...this.defaultOptions,
             from: this.tronWeb.defaultAddress.hex,
             ...options,
         };
-        // send() must build a real transaction: a caller-supplied _isConstant would route it to
-        // triggerconstantcontract and skip txCheckWithArgs before the result is signed.
-        delete (options as _CallOptions)._isConstant;
+        // Strip simulation flags so the builder validates the transaction before signing.
+        delete sendOptions._isConstant;
+        delete sendOptions.estimateEnergy;
 
         const parameters = args.map((value, index) => ({
             type: types[index],
@@ -295,7 +296,7 @@ export class Method<AbiFrag extends Readonly<AbiFragmentNoErrConstructor>> {
         const transaction = await this.tronWeb.transactionBuilder.triggerSmartContract(
             this.contract.address,
             this.functionSelector!,
-            options,
+            sendOptions,
             parameters,
             this.tronWeb.address.toHex(address as string)
         );
@@ -324,12 +325,12 @@ export class Method<AbiFrag extends Readonly<AbiFragmentNoErrConstructor>> {
             throw error;
         }
 
-        if (!options.shouldPollResponse) {
+        if (!sendOptions.shouldPollResponse) {
             return signedTransaction.txID;
         }
 
         const checkResult: (index: number) => any = async (index) => {
-            if (index === (options.pollTimes || 20)) {
+            if (index === (sendOptions.pollTimes || 20)) {
                 const error: any = new Error('Cannot find result in solidity node');
                 error.error = 'Cannot find result in solidity node';
                 error.transaction = signedTransaction;
@@ -359,7 +360,7 @@ export class Method<AbiFrag extends Readonly<AbiFragmentNoErrConstructor>> {
                 throw error;
             }
 
-            if (options.rawResponse) {
+            if (sendOptions.rawResponse) {
                 return output;
             }
 
@@ -370,7 +371,7 @@ export class Method<AbiFrag extends Readonly<AbiFragmentNoErrConstructor>> {
             if (decoded.length === 1 && Object.keys(decoded).length === 1) {
                 decoded = decoded[0];
 
-                if (options.keepTxID) {
+                if (sendOptions.keepTxID) {
                     return [signedTransaction.txID, decoded] as [string, OutputType<AbiFrag>[0]];
                 }
 
@@ -378,7 +379,7 @@ export class Method<AbiFrag extends Readonly<AbiFragmentNoErrConstructor>> {
             }
 
 
-            if (options.keepTxID) {
+            if (sendOptions.keepTxID) {
                 return [signedTransaction.txID, decoded] as [string, OutputType<AbiFrag>];
             }
 

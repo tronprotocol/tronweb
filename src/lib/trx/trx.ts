@@ -5,12 +5,20 @@ import { ADDRESS_PREFIX } from '../../utils/constants.js';
 import { fromHex, toHex } from '../../utils/address.js';
 import { AbstractTrx } from './AbstractTrx.js';
 import { RawTrx } from './RawTrx.js';
+import { waitForTransactionReceipt } from './waitForTransactionReceipt.js';
 import { txCheck, txCheckWithArgs } from '../../utils/transaction.js';
 import { cloneTransaction } from '../../utils/clone.js';
 import { ecRecover, privateKeyToSigningHex } from '../../utils/crypto.js';
-import { BroadcastReturn, AddressOptions, BroadcastHexReturn, Address } from '../../types/Trx.js';
+import {
+    BroadcastReturn,
+    AddressOptions,
+    BroadcastHexReturn,
+    Address,
+    TransactionInfo,
+    WaitForTransactionReceiptParameters,
+} from '../../types/Trx.js';
 import { SignedTransaction, Transaction } from '../../types/Transaction.js';
-import { TypedDataDomain, TypedDataField } from '../../utils/typedData.js';
+import type { TypedDataDomain, TypedDataField, TypedDataPayload } from '../../utils/typedData.js';
 import { Resource } from '../../types/TransactionBuilder.js';
 
 const TRX_MESSAGE_HEADER = '\x19TRON Signed Message:\n32';
@@ -20,6 +28,8 @@ const ETH_MESSAGE_HEADER = '\x19Ethereum Signed Message:\n32';
 type SignedStringOrSignedTransaction<T extends string | Transaction | SignedTransaction> = T extends string
     ? string
     : SignedTransaction & T;
+type TypedDataSignOptions = TypedDataPayload & { privateKey?: string };
+type TypedDataVerifyOptions = TypedDataPayload & { signature: string; address?: string };
 
 export class Trx extends AbstractTrx<false> {
     protected readonly int64AsString = false as const;
@@ -48,6 +58,14 @@ export class Trx extends AbstractTrx<false> {
         this.broadcast = this.sendRawTransaction;
         this.broadcastHex = this.sendHexTransaction;
         this.signTransaction = this.sign;
+    }
+
+    /**
+     * Waits for a transaction receipt. By default the receipt is read from the
+     * SolidityNode. Use `confirmed: false` to wait for inclusion on the FullNode.
+     */
+    waitForTransactionReceipt(parameters: WaitForTransactionReceiptParameters): Promise<TransactionInfo> {
+        return waitForTransactionReceipt(this, parameters);
     }
 
     ecRecover(transaction: SignedTransaction) {
@@ -109,32 +127,77 @@ export class Trx extends AbstractTrx<false> {
         return utils.message.verifyMessage(message, signature);
     }
 
+    verifyTypedData(parameters: TypedDataVerifyOptions): true;
     verifyTypedData(
         domain: TypedDataDomain,
         types: Record<string, TypedDataField[]>,
         value: Record<string, any>,
         signature: string,
+        address?: string | false
+    ): true;
+    verifyTypedData(
+        domain: TypedDataDomain | TypedDataVerifyOptions,
+        types?: Record<string, TypedDataField[]>,
+        value?: Record<string, any>,
+        signature?: string,
         address = this.tronWeb.defaultAddress.base58
-    ) {
-        if (Trx.verifyTypedData(domain, types, value, signature, address as string)) return true;
+    ): true {
+        let verified: boolean;
+        if (arguments.length === 1) {
+            const {
+                domain: signingDomain,
+                types,
+                primaryType,
+                message,
+                signature,
+                address: signer = address,
+            } = domain as TypedDataVerifyOptions;
+            verified = Trx.verifyTypedData({
+                domain: signingDomain,
+                types,
+                primaryType,
+                message,
+                signature,
+                address: signer as string,
+            });
+        } else {
+            verified = Trx.verifyTypedData(domain as TypedDataDomain, types!, value!, signature!, address as string);
+        }
+        if (verified) return true;
 
         throw new Error('Signature does not match');
     }
 
+    static verifyTypedData(parameters: TypedDataVerifyOptions & { address: string }): boolean;
     static verifyTypedData(
         domain: TypedDataDomain,
         types: Record<string, TypedDataField[]>,
         value: Record<string, any>,
         signature: string,
         address: string
-    ) {
-        const messageDigest = utils.typedData.hashTypedData(domain, types, value);
-        const recovered = recoverAddress(messageDigest, Signature.from(`0x${signature.replace(/^0x/, '')}`));
+    ): boolean;
+    static verifyTypedData(
+        domain: TypedDataDomain | (TypedDataVerifyOptions & { address: string }),
+        types?: Record<string, TypedDataField[]>,
+        value?: Record<string, any>,
+        signature?: string,
+        address?: string
+    ): boolean {
+        let messageDigest: string;
+        if (arguments.length === 1) {
+            const parameters = domain as TypedDataVerifyOptions & { address: string };
+            messageDigest = utils.typedData.hashTypedData(parameters);
+            signature = parameters.signature;
+            address = parameters.address;
+        } else {
+            messageDigest = utils.typedData.hashTypedData(domain as TypedDataDomain, types!, value!);
+        }
+        const recovered = recoverAddress(messageDigest, Signature.from(`0x${signature!.replace(/^0x/, '')}`));
 
         const tronAddress = ADDRESS_PREFIX + recovered.substr(2);
         const base58Address = TronWeb.address.fromHex(tronAddress);
 
-        return base58Address == TronWeb.address.fromHex(address);
+        return base58Address == TronWeb.address.fromHex(address!);
     }
 
     async sign<T extends SignedTransaction | Transaction | string>(
@@ -225,22 +288,47 @@ export class Trx extends AbstractTrx<false> {
         return utils.typedData.signTypedData(domain, types, value, privateKey);
     }
 
+    signTypedData(parameters: TypedDataSignOptions): string;
     signTypedData(
         domain: TypedDataDomain,
         types: Record<string, TypedDataField[]>,
         value: Record<string, any>,
+        privateKey?: string | false
+    ): string;
+    signTypedData(
+        domain: TypedDataDomain | TypedDataSignOptions,
+        types?: Record<string, TypedDataField[]>,
+        value?: Record<string, any>,
         privateKey = this.tronWeb.defaultPrivateKey
-    ) {
-        return Trx.signTypedData(domain, types, value, privateKey as string);
+    ): string {
+        if (arguments.length === 1) {
+            const {
+                domain: signingDomain,
+                types,
+                primaryType,
+                message,
+                privateKey: key = privateKey,
+            } = domain as TypedDataSignOptions;
+            return Trx.signTypedData({ domain: signingDomain, types, primaryType, message, privateKey: key as string });
+        }
+        return Trx.signTypedData(domain as TypedDataDomain, types!, value!, privateKey as string);
     }
 
+    static signTypedData(parameters: TypedDataSignOptions & { privateKey: string }): string;
     static signTypedData(
         domain: TypedDataDomain,
         types: Record<string, TypedDataField[]>,
         value: Record<string, any>,
         privateKey: string
-    ) {
-        return utils.typedData.signTypedData(domain, types, value, privateKey);
+    ): string;
+    static signTypedData(
+        domain: TypedDataDomain | (TypedDataSignOptions & { privateKey: string }),
+        types?: Record<string, TypedDataField[]>,
+        value?: Record<string, any>,
+        privateKey?: string
+    ): string {
+        if (arguments.length === 1) return utils.typedData.signTypedData(domain as TypedDataSignOptions & { privateKey: string });
+        return utils.typedData.signTypedData(domain as TypedDataDomain, types!, value!, privateKey!);
     }
 
     async multiSign(transaction: Transaction, privateKey = this.tronWeb.defaultPrivateKey, permissionId = 0) {
@@ -337,18 +425,29 @@ export class Trx extends AbstractTrx<false> {
             throw new Error('Invalid transaction provided');
         }
 
-        if (!signedTransaction.signature || !utils.isArray(signedTransaction.signature)) {
+        const transaction = cloneTransaction(signedTransaction);
+        if (!Array.isArray(transaction.signature)) {
             throw new Error('Transaction is not signed');
+        }
+
+        const rawData: { contract?: unknown; auths?: unknown } | undefined = transaction.raw_data;
+        const contracts = rawData?.contract;
+        if (!Array.isArray(contracts) || contracts.length !== 1 || contracts[0] == null) {
+            throw new Error('Transaction must contain exactly one contract');
+        }
+        const auths = rawData?.auths;
+        if (auths != null && (!Array.isArray(auths) || auths.length !== 0)) {
+            throw new Error('Transaction auths are not supported.');
         }
 
         const result = await this.tronWeb.fullNode.request<Omit<BroadcastReturn<T>, 'transaction'>>(
             'wallet/broadcasttransaction',
-            signedTransaction,
+            transaction,
             'post'
         );
         return {
             ...result,
-            transaction: signedTransaction,
+            transaction,
         };
     }
 
