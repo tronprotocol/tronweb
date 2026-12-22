@@ -650,6 +650,13 @@ describe('TronWeb Instance', function () {
     });
 
     describe('#toSun', function () {
+        it('should convert fractional TRX strings beyond the safe integer range in SUN', function () {
+            const tronWeb = tronWebBuilder.createInstance();
+            const sun: string = TronWeb.toSun('9007199254.740993');
+            assert.equal(sun, '9007199254740993');
+            assert.equal(tronWeb.fromSun(sun), '9007199254.740993');
+        });
+
         it('should convert some trx to sun', function () {
             const input = 324;
             const expected = 324e6;
@@ -658,6 +665,21 @@ describe('TronWeb Instance', function () {
     });
 
     describe('#fromSun', function () {
+        it('should round-trip a SUN string without converting it to a number', function () {
+            const tronWeb = tronWebBuilder.createInstance();
+            const sun = '9007199254740993';
+            const trx: string = TronWeb.fromSun(sun);
+            assert.equal(trx, '9007199254.740993');
+            assert.equal(tronWeb.toSun(trx), sun);
+        });
+
+        it('should keep BigNumber inputs as BigNumbers in both directions', function () {
+            const sun = new BigNumber('9007199254740993');
+            const trx: BigNumber = TronWeb.fromSun(sun);
+            assert.isTrue(trx.eq('9007199254.740993'));
+            assert.isTrue(TronWeb.toSun(trx).eq(sun));
+        });
+
         it('should convert a negative number to an hex string to a number', function () {
             const input = 3245e6;
             const expected = 3245;

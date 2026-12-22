@@ -378,13 +378,15 @@ export class TronWeb extends EventEmitter {
     }
 
     fromSun: typeof TronWeb.fromSun;
-    static fromSun(sun: number): string | IBigNumber {
+    static fromSun<T extends string | number | IBigNumber>(sun: T): T extends IBigNumber ? IBigNumber : string;
+    static fromSun(sun: string | number | IBigNumber): string | IBigNumber {
         const trx = TronWeb.toBigNumber(sun).div(1_000_000);
         return utils.isBigNumber(sun) ? trx : trx.toString(10);
     }
 
     toSun: typeof TronWeb.toSun;
-    static toSun(trx: number): string | IBigNumber {
+    static toSun<T extends string | number | IBigNumber>(trx: T): T extends IBigNumber ? IBigNumber : string;
+    static toSun(trx: string | number | IBigNumber): string | IBigNumber {
         const sun = TronWeb.toBigNumber(trx).times(1_000_000);
         return utils.isBigNumber(trx) ? sun : sun.toString(10);
     }
