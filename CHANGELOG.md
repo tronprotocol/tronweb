@@ -27,7 +27,7 @@ __6.5.3__
 
 ## Dependencies and Environment
 
-- Raised the Node.js requirement to `^22.24.0 || ^24.24.0 || >=26.15.0`. [Node.js security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+- Raised the Node.js requirement to `^22.24.0 || ^24.24.0 || >=26.15.1` to include the [December security fixes](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) and the [Node.js 26 `JSON.parse()` fix](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
 - Updated runtime dependencies, including axios 1.21.1 and `ethereum-cryptography` 3.2.0, along with build, lint, and test tooling. Pinned patched transitive dependencies.
 
 __6.5.2__
