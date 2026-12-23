@@ -55,6 +55,12 @@ describe('utils.validations', function () {
             assert.isTrue(utils.isInteger('7'));
             assert.isFalse(utils.isInteger(1.5));
             assert.isFalse(utils.isInteger(null));
+            assert.isFalse(utils.isInteger(''));
+            assert.isFalse(utils.isInteger('   '));
+            assert.isFalse(utils.isInteger(true));
+            assert.isFalse(utils.isInteger(false));
+            assert.isFalse(utils.isInteger([]));
+            assert.isFalse(utils.isInteger([1]));
         });
 
         it('#isNotNullOrUndefined()', function () {
