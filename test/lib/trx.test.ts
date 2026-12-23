@@ -2454,7 +2454,12 @@ describe('TronWeb.trx', function () {
 
         it('should serve repeated lookups from the cache whatever the address format', async function () {
             const local = tronWebBuilder.createInstance();
-            const request = vi.spyOn(local.fullNode, 'request');
+            const request = local.fullNode.request.bind(local.fullNode);
+            let contractRequests = 0;
+            local.fullNode.request = <T>(...params: Parameters<typeof request>) => {
+                if (params[0] === 'wallet/getcontract') contractRequests++;
+                return request<T>(...params);
+            };
             const hex = transaction.contract_address;
             const b58 = TronWeb.address.fromHex(hex);
 
@@ -2463,12 +2468,11 @@ describe('TronWeb.trx', function () {
             const third = await local.trx.getContract(hex);
             const fourth = await local.trx.getContract(hex.toUpperCase());
 
-            assert.equal(request.mock.calls.filter(([url]) => url === 'wallet/getcontract').length, 1);
+            assert.equal(contractRequests, 1);
             assert.equal(first.contract_address, hex);
             assert.strictEqual(second, first);
             assert.strictEqual(third, first);
             assert.strictEqual(fourth, first);
-            request.mockRestore();
         });
 
         it('should not cache an answer that describes no contract', async function () {
@@ -2554,9 +2558,20 @@ describe('TronWeb.trx', function () {
     });
 
     describe.concurrent('#getNodeInfo', async function () {
-        it('should get node info', async function () {
-            const nodeInfo = await tronWeb.trx.getNodeInfo();
-            assert.isDefined(nodeInfo);
+        it('should return the node info HTTP response in both trx modes', async function () {
+            for (const trx of [tronWeb.trx, tronWeb.trx.raw]) {
+                const nodeInfo = await trx.getNodeInfo();
+                assert.isNumber(nodeInfo.beginSyncNum);
+                assert.isArray(nodeInfo.peerList);
+                for (const peer of nodeInfo.peerList) {
+                    assert.isBoolean(peer.active);
+                }
+                assert.isString(nodeInfo.configNodeInfo.versionNum);
+                assert.isArray(nodeInfo.machineInfo.memoryDescInfoList);
+                assert.isNumber(nodeInfo.machineInfo.deadLockThreadCount);
+                assert.isArray(nodeInfo.machineInfo.deadLockThreadInfoList);
+                assert.isObject(nodeInfo.cheatWitnessInfoMap);
+            }
         });
     });
 

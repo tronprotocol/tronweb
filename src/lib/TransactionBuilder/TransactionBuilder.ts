@@ -894,17 +894,15 @@ export class TransactionBuilder {
         } else if (funcABIV2) {
             parameter = encodeParamsV2ByABI(funcABIV2, parametersV2).replace(/^(0x)/, '');
         } else {
-            let constructorParams: any = entries.find((it: any) => {
-                return it.type === 'constructor';
-            });
+            const constructorEntry = entries.find((entry) => entry.type === 'constructor');
 
-            if (typeof constructorParams !== 'undefined' && constructorParams) {
+            if (constructorEntry) {
+                const constructorParams = constructorEntry.inputs ?? [];
                 const abiCoder = new AbiCoder();
                 const types = [];
                 const values = [];
-                constructorParams = constructorParams.inputs;
 
-                if (parameters.length != constructorParams.length)
+                if (parameters.length !== constructorParams.length)
                     throw new Error(`constructor needs ${constructorParams.length} but ${parameters.length} provided`);
 
                 for (let i = 0; i < parameters.length; i++) {
@@ -934,8 +932,6 @@ export class TransactionBuilder {
                 } catch (ex) {
                     throw new Error(ex as string);
                 }
-            } else {
-                parameter = '';
             }
         }
 
@@ -2528,7 +2524,13 @@ export class TransactionBuilder {
                         timestamp: transaction.raw_data.timestamp,
                     }
                 );
-                (tx as SignedTransaction<T>).signature = (transaction as SignedTransaction<T>).signature;
+                const { signature } = transaction as Partial<SignedTransaction<T>>;
+                if (signature !== undefined) {
+                    (tx as SignedTransaction<T>).signature = signature;
+                }
+                if (contract.type === ContractType.CreateSmartContract) {
+                    Object.assign(tx, { contract_address: genContractAddress(contract.parameter.value.owner_address, tx.txID) });
+                }
                 tx.visible = transaction.visible;
                 return tx as U;
             } catch (e) {
@@ -2571,8 +2573,11 @@ export class TransactionBuilder {
     async alterTransaction<T extends Transaction>(transaction: T, options: AlterTransactionOptions = {}) {
         transaction = cloneTransaction(transaction);
 
-        if (Reflect.has(transaction, 'signature')) throw new Error('You can not extend the expiration of a signed transaction.');
+        if ((transaction as Partial<SignedTransaction>).signature !== undefined) {
+            throw new Error('You can not extend the expiration of a signed transaction.');
+        }
 
+        options = { ...options };
         if (options.data) {
             if (options.dataFormat !== 'hex' && !/^0x/.test(options.data)) options.data = TronWeb.fromUtf8(options.data);
             if (!isHex(options.data)) throw new Error('Invalid data provided');
@@ -2584,8 +2589,7 @@ export class TransactionBuilder {
 
         if (options.extension) {
             options.extension = parseInt(options.extension * 1000);
-            if (isNaN(options.extension) || transaction.raw_data.expiration + options.extension <= Date.now() + 3000)
-                throw new Error('Invalid extension provided');
+            if (isNaN(options.extension)) throw new Error('Invalid extension provided');
             transaction.raw_data.expiration += options.extension;
         }
 

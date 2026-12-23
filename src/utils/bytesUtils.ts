@@ -4,7 +4,8 @@
  *  ethers for them. Signatures, results and thrown errors match ethers.
  */
 
-import { keccak256, assertArgument, assertNormalize } from 'ethers';
+import { keccak256 as keccak256Bytes } from 'ethereum-cryptography/keccak';
+import { assertArgument, assertNormalize } from 'ethers';
 import type { BytesLike, UnicodeNormalizationForm, Utf8ErrorFunc, Utf8ErrorReason } from 'ethers';
 
 /**
@@ -215,6 +216,28 @@ export function toUtf8String(bytes: BytesLike, onError?: Utf8ErrorFunc): string 
         })
         .join('');
 }
+
+type Keccak256Implementation = (data: Uint8Array) => BytesLike;
+const defaultKeccak256 = (data: Uint8Array): Uint8Array => keccak256Bytes(data);
+let keccak256Implementation: Keccak256Implementation = defaultKeccak256;
+let keccak256Locked = false;
+
+/** Computes the Keccak-256 hash of bytes or a hex string. */
+export function keccak256(data: BytesLike): string {
+    return concat([keccak256Implementation(getBytes(data, 'data'))]);
+}
+
+keccak256._ = defaultKeccak256;
+keccak256.lock = () => {
+    keccak256Locked = true;
+};
+keccak256.register = (implementation: Keccak256Implementation) => {
+    if (keccak256Locked) {
+        throw new TypeError('keccak256 is locked');
+    }
+    keccak256Implementation = implementation;
+};
+Object.freeze(keccak256);
 
 /**
  *  Computes the keccak256 of the UTF-8 bytes of %%value%%.

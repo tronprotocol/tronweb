@@ -1,6 +1,35 @@
 Change Log
 =========
 
+__6.5.3__
+
+## New Features
+
+- Added `trx.waitForTransactionReceipt` with configurable confirmation depth, polling, and timeout. It retries transient request errors and can throw on execution failure.
+- Typed-data hashing, signing, and verification accept a TIP-712 object with an explicit `primaryType` and optional `EIP712Domain` definition.
+
+## Bug Fixes
+
+- `transactionBuilder.alterTransaction` now leaves the caller's options unchanged, so reusing them applies the same expiration extension and encodes the memo only once.
+- `utils.deserializeTx.deserializeTransaction` now preserves `public_free_asset_net_usage` and `public_latest_free_net_time` in TRC10 asset issuance transactions so reserialization retains the original bytes and txID.
+- Reloading the output of `utils.ethersUtils.Interface.format()` or `format(true)` now preserves nonpayable constructor arguments so `encodeDeploy` can encode them.
+- `utils.ethersUtils.Interface.format()` and `format(true)` now write tuple components only once, so functions and events survive reloading a human-readable ABI.
+- `transactionBuilder.createSmartContract` and `Contract.new` now treat an omitted `inputs` field on a constructor as an empty array.
+- `contract.method().send()` and `contract.write` ignore simulation flags so the transaction is validated before signing.
+- `extendExpiration` and `addUpdateData` can be chained on unsigned transactions with `txLocal: true`.
+- Removed the local clock check from `extendExpiration` and `alterTransaction` to prevent clock differences between the client and the chain from causing the SDK to reject expiration extensions.
+- `trx.sendRawTransaction` (`trx.broadcast`) validates JSON transactions locally. It requires exactly one contract and accepts `raw_data.auths` only when omitted, `null`, or an empty array.
+- `trx.getNodeInfo` and `trx.raw.getNodeInfo` types now match the HTTP response, including `peerList[].active`, a string `configNodeInfo.versionNum`, and a plain-object `cheatWitnessInfoMap`. The memory and deadlock detail fields are arrays, and the deadlock fields are deprecated as of java-tron v4.8.3.
+
+## Changes
+
+- `utils.ethersUtils.keccak256` and `utils.ethersUtils.pbkdf2` now use `ethereum-cryptography` and have independent registration and locking hooks.
+
+## Dependencies and Environment
+
+- Raised the Node.js requirement to `^22.24.0 || ^24.24.0 || >=26.15.1` to include the [December security fixes](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) and the [Node.js 26 `JSON.parse()` fix](https://nodejs.org/en/blog/vulnerability/december-2026-json-parse-vulnerability).
+- Updated runtime dependencies, including axios 1.21.1 and `ethereum-cryptography` 3.2.0, along with build, lint, and test tooling. Pinned patched transitive dependencies.
+
 __6.5.2__
 
 ## Improvements

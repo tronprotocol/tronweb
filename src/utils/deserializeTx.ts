@@ -331,6 +331,8 @@ const DAssetIssueContract = (type, rawDataHex) => {
         })),
         free_asset_net_limit: assetIssueContract.getFreeAssetNetLimit(),
         public_free_asset_net_limit: assetIssueContract.getPublicFreeAssetNetLimit(),
+        public_free_asset_net_usage: assetIssueContract.getPublicFreeAssetNetUsage(),
+        public_latest_free_net_time: assetIssueContract.getPublicLatestFreeNetTime(),
         precision: assetIssueContract.getPrecision(),
         vote_score: assetIssueContract.getVoteScore(),
     };

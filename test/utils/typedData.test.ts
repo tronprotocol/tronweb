@@ -1,13 +1,14 @@
 import { assert } from 'vitest';
 import { runInNewContext } from 'node:vm';
-import tronWebBuilder from '../helpers/tronWebBuilder.js';
+import { TronWeb, Trx, utils } from '../setup/TronWeb.js';
 import diskUtils from '../testcases/src/disk-utils.js';
 const { loadTests } = diskUtils;
-const { utils } = tronWebBuilder;
 
 describe('TronWeb.utils.typedData', function () {
     describe('#EIP-712', function () {
         const tests = loadTests('eip712');
+        const defaultPrivateKey = '01'.repeat(32);
+        const defaultAddress = TronWeb.address.fromPrivateKey(defaultPrivateKey) as string;
         tests.forEach((test: any) => {
             it(`encoding ${test.name}`, function () {
                 const encoder = utils._TypedDataEncoder.from(test.types);
@@ -15,6 +16,24 @@ describe('TronWeb.utils.typedData', function () {
                 assert.equal(encoder.encode(test.data), test.encoded, 'instance.encode()');
                 assert.equal(utils._TypedDataEncoder.getPrimaryType(test.types), test.primaryType, 'getPrimaryType');
                 assert.equal(utils._TypedDataEncoder.hash(test.domain, test.types, test.data), test.digest, 'digest');
+            });
+
+            it(`explicit primaryType ${test.name}`, function () {
+                const { domain, types, primaryType, data: message, digest } = test;
+                const payload = { domain, types, primaryType, message };
+                const fullPayload = utils._TypedDataEncoder.getPayload(domain, types, message);
+                const privateKey = test.privateKey ?? defaultPrivateKey;
+                const address = test.privateKey ? (TronWeb.address.fromPrivateKey(privateKey) as string) : defaultAddress;
+
+                assert.equal(utils.typedData.hashTypedData(payload), digest, 'digest with explicit primaryType');
+                assert.equal(utils.typedData.hashTypedData(fullPayload), digest, 'digest with EIP712Domain');
+
+                const legacySignature = Trx.signTypedData(domain, types, message, privateKey);
+                const signature = Trx.signTypedData({ ...payload, privateKey });
+                assert.equal(signature, legacySignature, 'signature from the positional API');
+                if (test.signature) assert.equal(signature, test.signature, 'fixture signature');
+                assert.isTrue(Trx.verifyTypedData({ ...fullPayload, signature: legacySignature, address }));
+                assert.isTrue(Trx.verifyTypedData(domain, types, message, signature, address));
             });
         });
     });
@@ -90,10 +109,9 @@ describe('TronWeb.utils.typedData', function () {
         });
 
         it('should be the correct hash', function () {
-            assert.equal(
-                utils._TypedDataEncoder.hash(domain, types, value),
-                '0x15a2ddfbd93ad048b6c1391659543b5e0dd5799cde747e219cbb07c2c3badd09'
-            );
+            const digest = '0x15a2ddfbd93ad048b6c1391659543b5e0dd5799cde747e219cbb07c2c3badd09';
+            assert.equal(utils._TypedDataEncoder.hash(domain, types, value), digest);
+            assert.equal(utils.typedData.hashTypedData({ domain, types, primaryType: 'Mail', message: value }), digest);
         });
 
         it('exports base58 and hex addresses in the payload as lowercase 41-prefixed hex, like the domain', function () {

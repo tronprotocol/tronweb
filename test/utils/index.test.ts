@@ -220,7 +220,7 @@ describe('TronWeb.utils', function () {
             );
         });
 
-        it('should import pbkdf2 from ethers and has a string', function () {
+        it('derives a PBKDF2-SHA512 key from hex input', function () {
             const tronWeb = tronWebBuilder.createInstance();
 
             const password = tronWeb.fromUtf8('123456');
@@ -230,6 +230,16 @@ describe('TronWeb.utils', function () {
             const hash = tronWeb.utils.ethersUtils.pbkdf2(password, salt, iterations, keylen, 'sha512');
 
             assert.equal(hash, '0xac05a525426c7ae8385f');
+        });
+
+        it('derives a PBKDF2-SHA256 key across two blocks', function () {
+            const { pbkdf2, toUtf8Bytes } = tronWebBuilder.utils.ethersUtils;
+            const hash = pbkdf2(toUtf8Bytes('passwd'), toUtf8Bytes('salt'), 1, 64, 'sha256');
+
+            assert.equal(
+                hash,
+                '0x55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783'
+            );
         });
     });
 });
