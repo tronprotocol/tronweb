@@ -22,6 +22,16 @@ describe('utils.validations', function () {
         it('#isJson()', function () {
             assert.isTrue(utils.isJson('{"a":1}'));
             assert.isFalse(utils.isJson('{a:1}'));
+            assert.isFalse(utils.isJson(''));
+            assert.isFalse(utils.isJson(null as any));
+            assert.isFalse(utils.isJson(false as any));
+            assert.isFalse(utils.isJson(0 as any));
+            assert.isFalse(utils.isJson(true as any));
+            assert.isFalse(utils.isJson(1 as any));
+        });
+
+        it.each(['false', '0', 'null', '""'])('#isJson() accepts the valid JSON text %s', (text) => {
+            assert.isTrue(utils.isJson(text));
         });
 
         it('#isBoolean() / #isFunction()', function () {

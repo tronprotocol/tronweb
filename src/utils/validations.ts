@@ -23,9 +23,11 @@ export function isArray(array: unknown): array is unknown[] {
 }
 
 export function isJson(string: string): boolean {
+    if (typeof string !== 'string') return false;
     try {
-        return !!JSON.parse(string);
-    } catch (ex) {
+        JSON.parse(string);
+        return true;
+    } catch {
         return false;
     }
 }
